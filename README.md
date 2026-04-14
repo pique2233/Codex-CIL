@@ -1,33 +1,126 @@
-# codextui
+# 🚀 codextui
 
-`codextui` 现在是独立本地项目，不依赖 `codex-lb` 服务端。
+<div align="center">
 
-它参考了 `codex-lb` 的账户导入、OAuth 和 API key 管理思路，但数据目录、控制逻辑、交互模式和启动入口都由本项目自己维护。
+## 🖥️ A standalone local Codex workspace for account orchestration, OAuth flows, API key management, and terminal-native control
 
-当前版本已经可以做这些事：
+<p>
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Textual" src="https://img.shields.io/badge/UI-Textual-5B5BD6">
+  <img alt="Rich" src="https://img.shields.io/badge/Terminal-Rich-111827">
+  <img alt="Prompt Toolkit" src="https://img.shields.io/badge/CLI-prompt__toolkit-10B981">
+  <img alt="Docker Ready" src="https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white">
+  <img alt="Local First" src="https://img.shields.io/badge/Architecture-Local--First-F59E0B">
+  <img alt="Daemon Mode" src="https://img.shields.io/badge/Mode-Daemon-8B5CF6">
+</p>
 
-- 本地持久化保存账户、API key 和设置
-- 启动时选择 `CLI shell`、`Dashboard TUI` 或 `Daemon service`
-- 导入单个 `auth.json`
-- 递归批量导入目录里的 `auth.json` / `*.json`
-- 启动 OAuth browser/device flow，并通过 manual callback / device poll 导入账户
-- 暂停、恢复、删除账户
-- 创建、更新、启用/禁用、重置、删除 API key
-- 管理本地 API 监听地址、默认模型、导入策略等设置
-- daemon 常驻运行，供本机或 Docker 外部的 `CLI/TUI` 连接配置
+<p>
+  <b>✨ Local-first</b> ·
+  <b>🔐 OAuth-ready</b> ·
+  <b>🧩 Standalone</b> ·
+  <b>🖥️ CLI + TUI + Daemon</b>
+</p>
 
-## 技术选型
+</div>
 
-- Python 3.11+
-- [Textual](https://github.com/Textualize/textual)
-- [Rich](https://github.com/Textualize/rich)
-- [prompt_toolkit](https://github.com/prompt-toolkit/python-prompt-toolkit)
-- `httpx` 持久会话
-- `pydantic` 数据模型
+---
 
-## 安装
+## ✨ Overview
 
-推荐先创建虚拟环境，再以 editable 模式安装：
+`codextui` is now a **fully standalone local project**.
+It no longer depends on `codex-lb` as a backend service.
+
+While it borrows ideas from `codex-lb` for:
+
+* 🔑 account importing
+* 🔐 OAuth flows
+* 🪪 API key management
+
+the rest is owned and maintained by this project itself:
+
+* 📁 its own data directory
+* 🧠 its own control logic
+* 🖱️ its own interaction model
+* 🚪 its own startup entrypoints
+* ⚙️ its own local daemon runtime
+
+In practice, `codextui` is a **local Codex control workspace** built for managing accounts, API keys, OAuth state, and runtime settings through either a terminal shell, a full-screen dashboard, or a long-running daemon.
+
+---
+
+## 🌟 Why codextui?
+
+### 🧩 Fully standalone
+
+No hard dependency on `codex-lb`.
+Persistence, control flow, and runtime behavior live inside this project.
+
+### 💾 Local-first persistence
+
+Accounts, keys, and settings are stored locally and survive restarts.
+
+### 🔐 OAuth built in
+
+Browser flow, device flow, manual callback handling, and polling are all supported.
+
+### 🖥️ Multiple operating modes
+
+Run it as:
+
+* 💬 `CLI shell`
+* 🧭 `Dashboard TUI`
+* ⚙️ `Daemon service`
+
+### 📂 Flexible import model
+
+Import a single `auth.json`, or recursively scan a directory for `auth.json` / `*.json`.
+
+### 🔑 Full API key lifecycle
+
+Create, update, enable, disable, reset, and delete keys from local control surfaces.
+
+### 🐳 Docker-friendly
+
+Keep a daemon alive 24/7 and attach local CLI/TUI clients at any time.
+
+---
+
+## ✅ Current capabilities
+
+Current versions of `codextui` already support:
+
+* ✅ local persistent storage for accounts, API keys, and settings
+* ✅ startup mode selection: `CLI shell`, `Dashboard TUI`, or `Daemon service`
+* ✅ single-file `auth.json` import
+* ✅ recursive batch import for `auth.json` / `*.json`
+* ✅ OAuth browser flow
+* ✅ OAuth device flow
+* ✅ manual callback handling
+* ✅ device polling
+* ✅ pause / resume / delete account operations
+* ✅ create / update / enable / disable / reset / delete API keys
+* ✅ local settings management
+* ✅ daemon mode for long-running local or Docker deployments
+* ✅ remote CLI/TUI clients connecting to daemon backends
+
+---
+
+## 🏗️ Tech stack
+
+`codextui` is built on a terminal-first Python stack:
+
+* 🐍 **Python 3.11+**
+* 🖼️ **[Textual](https://github.com/Textualize/textual)** — full-screen TUI framework
+* 🎨 **[Rich](https://github.com/Textualize/rich)** — terminal rendering and formatting
+* ⌨️ **[prompt_toolkit](https://github.com/prompt-toolkit/python-prompt-toolkit)** — interactive command shell experience
+* 🌐 **httpx** — persistent HTTP sessions
+* 📦 **pydantic** — validated data models
+
+---
+
+## 📦 Installation
+
+Recommended: create a virtual environment first, then install in editable mode.
 
 ```bash
 cd codextui
@@ -35,20 +128,22 @@ python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
-## 运行
+---
+
+## ▶️ Quick start
 
 ```bash
 cd codextui
 .venv/bin/codextui
 ```
 
-默认会先弹出模式选择：
+By default, `codextui` opens a startup mode selector:
 
-- `1` = 纯终端 `CLI shell`
-- `2` = 图形化 `Dashboard TUI`
-- `3` = `Daemon service`
+* `1` → 💬 `CLI shell`
+* `2` → 🧭 `Dashboard TUI`
+* `3` → ⚙️ `Daemon service`
 
-也可以直接指定模式：
+You can also launch a mode directly:
 
 ```bash
 .venv/bin/codextui --mode cli
@@ -56,82 +151,30 @@ cd codextui
 .venv/bin/codextui --mode daemon
 ```
 
-也可以指定本地数据目录：
+You may also set a custom local data directory:
 
 ```bash
 export CODEXTUI_DATA_DIR=~/.codextui
 .venv/bin/codextui --data-dir ~/.codextui
 ```
 
-### daemon 本地运行
+---
 
-```bash
-cd codextui
-.venv/bin/codextui --mode daemon --data-dir ~/.codextui --daemon-host 127.0.0.1 --daemon-port 8099
-```
+## 🧠 Runtime modes
 
-然后从另一个终端连接：
+## 💬 CLI shell
 
-```bash
-.venv/bin/codextui --mode cli --daemon-url http://127.0.0.1:8099
-.venv/bin/codextui --mode tui --daemon-url http://127.0.0.1:8099
-```
+The `CLI shell` is the pure terminal command mode.
+It does not use the full-screen Textual dashboard and is designed for users who prefer a coding-tool style workflow.
 
-说明：
+### ✨ Features
 
-- daemon 持有真实数据目录和 OAuth 状态
-- `CLI/TUI` 只是客户端，可以随开随关
-- 即使 daemon 在 Docker 里，`/import /path/to/auth.json` 这种导入仍然可用，因为客户端会把文件内容上传给 daemon，而不是让容器直接读取宿主机路径
+* 🕘 command history
+* ⚡ `/`-triggered command suggestions
+* ✍️ prefix completion such as `/he` or `/key up`
+* 🔄 stdin fallback in non-interactive pipeline scenarios
 
-### Docker 24H 常驻
-
-```bash
-cd codextui
-docker compose up -d --build
-```
-
-默认会启动：
-
-- daemon API: `http://127.0.0.1:8099`
-- OAuth callback 端口映射: `1455:1455`
-- 持久化目录: `./docker-data`
-
-宿主机上的 CLI/TUI 连接方式：
-
-```bash
-.venv/bin/codextui --mode cli --daemon-url http://127.0.0.1:8099
-.venv/bin/codextui --mode tui --daemon-url http://127.0.0.1:8099
-```
-
-如果你通过浏览器走 OAuth，Docker 模式下要保留 `1455` 端口映射，因为回调会打到 `http://localhost:1455/auth/callback`。
-
-如果宿主机上的 `1455` 已经被占用，可以改宿主机公开端口：
-
-```bash
-cd codextui
-CODEXTUI_OAUTH_REDIRECT_PORT=2455 docker compose up -d --build
-```
-
-这个 compose 会自动：
-
-- 把宿主机 `2455` 映射到容器内 `1455`
-- 把 daemon 的 `oauth_redirect_uri` 覆盖成 `http://localhost:2455/auth/callback`
-- 保持容器内实际监听地址为 `0.0.0.0:1455`
-
-## 使用说明
-
-### CLI shell
-
-`CLI shell` 是纯终端命令模式，不走 `Textual` 图形界面，交互风格更接近终端型 coding tool。
-
-它支持：
-
-- 命令历史
-- 输入 `/` 时即时弹出命令候选
-- 输入 `/he`、`/key up` 这类前缀时自动补全候选
-- 非交互管道场景下自动回退到普通 stdin 读取
-
-常用命令：
+### 🧾 Common commands
 
 ```bash
 /help
@@ -149,34 +192,232 @@ CODEXTUI_OAUTH_REDIRECT_PORT=2455 docker compose up -d --build
 /exit
 ```
 
-### Dashboard TUI
+---
 
-- 左侧是数据目录、总览信息和全局日志。
-- 如果用 `--daemon-url` 启动，它会把 daemon 当作后端，不直接碰本地 `data.json`。
-- `Accounts` 页支持单文件导入和目录批量导入。
-- `Accounts` 页里可以直接发起 browser/device OAuth。
-- `API Keys` 页里，更新表单时留空表示“不修改”，输入 `-` 表示“清空这个字段”。
-- `Settings` 页里可以直接配置 `Auth base URL`、`OAuth redirect URI`、`OAuth callback bind host/port` 和默认监听端口。
+## 🧭 Dashboard TUI
 
-## 验证
+The `Dashboard TUI` provides a richer full-screen workspace powered by Textual.
 
-我本地做过这些验证：
+### 🪟 Interface overview
 
-- `python3 -m compileall src`
-- 在项目本地 `.venv` 中安装依赖并 `pip install -e .`
-- 导入检查：`from codextui.app import CodexTuiApp`
-- Textual 挂载检查：`CodexTuiApp(...).run_test()`
-- 启动入口检查：`.venv/bin/codextui --help`
-- CLI 模式检查：`.venv/bin/codextui --mode cli`
-- daemon 健康检查：`GET /v1/health`
-- 远程 CLI 连接检查：`.venv/bin/codextui --mode cli --daemon-url http://127.0.0.1:8099`
+* 📁 left panel shows:
 
-## 当前边界
+  * data directory
+  * overview state
+  * global logs
+* 🌐 when launched with `--daemon-url`, the dashboard uses the daemon as backend instead of touching local `data.json`
+* 👤 `Accounts` page supports:
 
-这个版本已经是独立应用，也已经支持 daemon + Docker + 远程 CLI/TUI 客户端。但当前重点仍然是“账户管理 + OAuth + API key + 本地状态管理”。真正的本地 OpenAI-compatible 代理服务还没有完整移植进来。
+  * single-file import
+  * recursive directory import
+  * browser/device OAuth launch
+* 🔑 `API Keys` page supports an update form where:
 
-这样做的好处是：
+  * blank = do not modify
+  * `-` = clear the field
+* ⚙️ `Settings` page can edit:
 
-- 先把终端工作台和核心数据模型独立出来
-- 后面继续接入本地 API server 时，不会再被 `codex-lb` 绑住
-- 账户导入和密钥管理已经不依赖外部 dashboard
+  * Auth base URL
+  * OAuth redirect URI
+  * callback bind host / port
+  * default listen port
+
+---
+
+## ⚙️ Daemon service
+
+The `Daemon service` is the long-running backend mode.
+
+It holds the real data directory and OAuth session state, while CLI/TUI instances can behave as lightweight frontends.
+
+### ▶️ Start daemon locally
+
+```bash
+cd codextui
+.venv/bin/codextui --mode daemon --data-dir ~/.codextui --daemon-host 127.0.0.1 --daemon-port 8099
+```
+
+Then connect from another terminal:
+
+```bash
+.venv/bin/codextui --mode cli --daemon-url http://127.0.0.1:8099
+.venv/bin/codextui --mode tui --daemon-url http://127.0.0.1:8099
+```
+
+### 📌 Notes
+
+* 🗂️ daemon owns the real storage and OAuth state
+* 🔌 CLI/TUI clients can be opened or closed freely
+* 📤 even if the daemon runs inside Docker, commands like `/import /path/to/auth.json` still work, because the client uploads file contents to the daemon rather than asking the container to read host paths directly
+
+---
+
+## 🐳 Docker deployment
+
+To run `codextui` as a long-lived Docker service:
+
+```bash
+cd codextui
+docker compose up -d --build
+```
+
+### 📡 Default exposed resources
+
+* 🌐 daemon API: `http://127.0.0.1:8099`
+* 🔐 OAuth callback mapping: `1455:1455`
+* 💾 persistent storage directory: `./docker-data`
+
+Host-side CLI/TUI can connect using:
+
+```bash
+.venv/bin/codextui --mode cli --daemon-url http://127.0.0.1:8099
+.venv/bin/codextui --mode tui --daemon-url http://127.0.0.1:8099
+```
+
+### 🔐 OAuth note for Docker mode
+
+If browser OAuth is used in Docker mode, keep the callback port mapping enabled because the redirect target is:
+
+```text
+http://localhost:1455/auth/callback
+```
+
+If host port `1455` is already occupied, remap it like this:
+
+```bash
+cd codextui
+CODEXTUI_OAUTH_REDIRECT_PORT=2455 docker compose up -d --build
+```
+
+This compose setup will automatically:
+
+* 🔁 map host `2455` → container `1455`
+* 📝 override daemon `oauth_redirect_uri` to `http://localhost:2455/auth/callback`
+* 🌍 keep the container listener on `0.0.0.0:1455`
+
+---
+
+## 📚 Usage summary
+
+### 👤 Account management
+
+Import, pause, resume, and delete account records.
+
+### 🔐 OAuth workflows
+
+Support both browser-based and device-based authorization flows, including callback handling and polling.
+
+### 🔑 API key management
+
+Provide full lifecycle control for local API keys, including reset and enable/disable operations.
+
+### ⚙️ Settings management
+
+Configure listener ports, callback addresses, model defaults, import strategies, and related runtime parameters.
+
+---
+
+## 🧪 Validation
+
+The following checks have already been performed locally:
+
+```bash
+python3 -m compileall src
+```
+
+* ✅ installed dependencies in local `.venv` with `pip install -e .`
+* ✅ import check:
+
+```python
+from codextui.app import CodexTuiApp
+```
+
+* ✅ Textual mount check:
+
+```python
+CodexTuiApp(...).run_test()
+```
+
+* ✅ entrypoint check:
+
+```bash
+.venv/bin/codextui --help
+```
+
+* ✅ CLI mode check:
+
+```bash
+.venv/bin/codextui --mode cli
+```
+
+* ✅ daemon health check: `GET /v1/health`
+* ✅ remote CLI connection check:
+
+```bash
+.venv/bin/codextui --mode cli --daemon-url http://127.0.0.1:8099
+```
+
+---
+
+## 🎯 Current scope
+
+`codextui` is already a usable standalone application for:
+
+* 💾 local persistence
+* 👤 account import and lifecycle management
+* 🔐 OAuth flows
+* 🔑 API key operations
+* ⚙️ daemon runtime
+* 🐳 Docker deployment
+* 🖥️ remote CLI/TUI client connections
+
+At the current stage, the main focus remains:
+
+> **account management + OAuth + API key operations + local state control**
+
+The full local OpenAI-compatible proxy server has **not yet been completely migrated** into this project.
+
+---
+
+## 🧭 Design direction
+
+This split is intentional.
+
+By building the **control plane first**, `codextui` gets:
+
+* 🧱 a cleaner standalone foundation
+* 🧠 independent local runtime control
+* 🔓 freedom from `codex-lb` coupling
+* ♻️ reusable account import and key management workflows
+* 🚀 a better path toward future local API server integration
+
+In other words, `codextui` is being shaped as the **workspace and control layer first**, with proxy/service expansion ready to be added later.
+
+---
+
+## 🛣️ Roadmap
+
+Possible next directions include:
+
+* 🌐 local OpenAI-compatible API server integration
+* ⚙️ deeper daemon orchestration
+* 🔀 richer account scheduling / routing strategies
+* 📊 better observability panels in TUI
+* 🐳 stronger Docker-native workflows
+* 🤖 broader terminal automation support
+
+---
+
+## 🤝 Positioning
+
+`codextui` is not just a thin wrapper around older tooling.
+
+It is intended to become a **standalone local operations surface** for:
+
+* account control
+* OAuth handling
+* API key lifecycle
+* terminal-native management workflows
+* future local service orchestration
+
+That is why the current implementation prioritizes a solid local foundation before moving further into proxy/server expansion.
