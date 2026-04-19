@@ -30,6 +30,7 @@ class AccountRecord(AppModel):
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
     last_refresh_at: datetime = Field(default_factory=utcnow)
+    last_used_at: datetime | None = None
     tokens: AccountTokens
 
     @property
@@ -68,6 +69,7 @@ class AppSettings(AppModel):
     import_without_overwrite: bool = True
     sticky_threads_enabled: bool = True
     default_model: str = "gpt-5.4"
+    upstream_base_url: str = "https://chatgpt.com/backend-api"
     auth_base_url: str = "https://auth.openai.com"
     oauth_client_id: str = "app_EMoamEEZ73f0CkXaXp7hrann"
     oauth_originator: str = "codex_chatgpt_desktop"

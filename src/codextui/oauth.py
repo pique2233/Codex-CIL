@@ -222,6 +222,29 @@ async def exchange_authorization_code(
     return _parse_tokens(parsed)
 
 
+async def refresh_access_token(
+    *,
+    auth_base_url: str,
+    client_id: str,
+    scope: str,
+    refresh_token: str,
+) -> OAuthTokens:
+    url = f"{auth_base_url.rstrip('/')}/oauth/token"
+    payload = {
+        "grant_type": "refresh_token",
+        "client_id": client_id,
+        "refresh_token": refresh_token,
+        "scope": scope,
+    }
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.post(url, json=payload)
+    data = _safe_json(response)
+    parsed = OAuthTokenPayload.model_validate(data)
+    if response.status_code >= 400:
+        raise _oauth_error_from_payload(parsed, response.status_code)
+    return _parse_tokens(parsed)
+
+
 async def request_device_code(
     *,
     auth_base_url: str,

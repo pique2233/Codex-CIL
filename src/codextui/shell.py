@@ -823,6 +823,7 @@ class CodexCliShell:
                 f"[bold]listen_host[/] {settings.listen_host}",
                 f"[bold]listen_port[/] {settings.listen_port}",
                 f"[bold]default_model[/] {settings.default_model}",
+                f"[bold]upstream_base_url[/] {settings.upstream_base_url}",
                 f"[bold]api_key_auth_enabled[/] {settings.api_key_auth_enabled}",
                 f"[bold]import_without_overwrite[/] {settings.import_without_overwrite}",
                 f"[bold]sticky_threads_enabled[/] {settings.sticky_threads_enabled}",

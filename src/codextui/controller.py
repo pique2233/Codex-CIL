@@ -4,10 +4,20 @@ import asyncio
 import hashlib
 import secrets
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
-from codextui.auth_import import DEFAULT_EMAIL, DEFAULT_PLAN, claims_from_auth, generate_unique_account_id, parse_auth_json
+from codextui.auth_import import (
+    DEFAULT_EMAIL,
+    DEFAULT_PLAN,
+    OpenAIAuthClaims,
+    claims_from_auth,
+    extract_id_token_claims,
+    generate_unique_account_id,
+    parse_auth_json,
+)
 from codextui.models import (
     AccountRecord,
     AccountTokens,
@@ -27,6 +37,7 @@ from codextui.oauth import (
     exchange_authorization_code,
     exchange_device_token,
     parse_callback_url,
+    refresh_access_token,
     render_error_page,
     render_success_page,
     request_device_code,
@@ -270,6 +281,144 @@ class LocalController:
         self.device_oauth.error_message = None
         return account
 
+    def authenticate_proxy_api_key(self, authorization: str | None) -> ApiKeyRecord | None:
+        token = self._extract_bearer_token(authorization)
+        if token is None:
+            if self.data.settings.api_key_auth_enabled:
+                raise PermissionError("Missing API key in Authorization header.")
+            return None
+        api_key = self._find_api_key_by_token(token)
+        if api_key is None:
+            raise PermissionError("Invalid API key.")
+        if not api_key.is_active:
+            raise PermissionError("API key is inactive.")
+        if api_key.expires_at is not None and _to_utc_naive(api_key.expires_at) <= utcnow():
+            raise PermissionError("API key has expired.")
+        return api_key
+
+    def effective_allowed_models(self, api_key: ApiKeyRecord | None) -> set[str] | None:
+        allowed = {item for item in (api_key.allowed_models or []) if item} if api_key else None
+        if api_key and api_key.enforced_model:
+            forced = {api_key.enforced_model}
+            return forced if allowed is None else (allowed & forced)
+        return allowed
+
+    def apply_api_key_request_policy(self, payload: dict[str, Any], api_key: ApiKeyRecord | None) -> dict[str, Any]:
+        normalized = dict(payload)
+        requested_model = normalized.get("model")
+        if api_key and api_key.enforced_model:
+            normalized["model"] = api_key.enforced_model
+            requested_model = api_key.enforced_model
+        elif not isinstance(requested_model, str) or not requested_model.strip():
+            normalized["model"] = self.data.settings.default_model
+            requested_model = normalized["model"]
+
+        allowed_models = self.effective_allowed_models(api_key)
+        if allowed_models is not None and requested_model not in allowed_models:
+            raise ValueError(f"Model {requested_model!r} is not allowed for this API key.")
+
+        if api_key and api_key.enforced_reasoning_effort:
+            reasoning = normalized.get("reasoning")
+            if isinstance(reasoning, dict):
+                updated_reasoning = dict(reasoning)
+                updated_reasoning["effort"] = api_key.enforced_reasoning_effort
+                normalized["reasoning"] = updated_reasoning
+            else:
+                normalized["reasoning_effort"] = api_key.enforced_reasoning_effort
+
+        if api_key and api_key.enforced_service_tier:
+            normalized["service_tier"] = api_key.enforced_service_tier
+
+        return normalized
+
+    def select_proxy_account(
+        self,
+        api_key: ApiKeyRecord | None,
+        *,
+        requested_model: str | None = None,
+    ) -> AccountRecord:
+        allowed_models = self.effective_allowed_models(api_key)
+        if requested_model and allowed_models is not None and requested_model not in allowed_models:
+            raise ValueError(f"Model {requested_model!r} is not allowed for this API key.")
+
+        candidate_ids = set(api_key.assigned_account_ids) if api_key and api_key.assigned_account_ids else None
+        candidates = [
+            account
+            for account in self.data.accounts
+            if account.status == "active" and (candidate_ids is None or account.account_id in candidate_ids)
+        ]
+        if not candidates:
+            raise RuntimeError("No active accounts available for this API key.")
+
+        selected = min(
+            candidates,
+            key=lambda account: (
+                account.last_used_at or account.created_at,
+                account.created_at,
+                account.account_id,
+            ),
+        )
+        now = utcnow()
+        selected.last_used_at = now
+        selected.updated_at = now
+        if api_key is not None:
+            api_key.last_used_at = now
+        self.save()
+        return selected
+
+    def prepare_proxy_request(
+        self,
+        authorization: str | None,
+        *,
+        requested_model: str | None = None,
+    ) -> tuple[ApiKeyRecord | None, AccountRecord]:
+        api_key = self.authenticate_proxy_api_key(authorization)
+        account = self.select_proxy_account(api_key, requested_model=requested_model)
+        return (
+            api_key.model_copy(deep=True) if api_key is not None else None,
+            account.model_copy(deep=True),
+        )
+
+    async def refresh_account_tokens(self, account_id: str, *, force: bool = False) -> AccountRecord:
+        account = self._get_account(account_id)
+        if not force and account.status != "active":
+            return account
+
+        settings = self.data.settings
+        tokens = await refresh_access_token(
+            auth_base_url=settings.auth_base_url,
+            client_id=settings.oauth_client_id,
+            scope=settings.oauth_scope,
+            refresh_token=account.tokens.refresh_token,
+        )
+        claims = extract_id_token_claims(tokens.id_token)
+        auth_claims = claims.auth or OpenAIAuthClaims()
+
+        account.tokens.access_token = tokens.access_token
+        account.tokens.refresh_token = tokens.refresh_token
+        account.tokens.id_token = tokens.id_token
+        account.last_refresh_at = utcnow()
+        account.updated_at = utcnow()
+        if claims.email:
+            account.email = claims.email
+        plan_type = auth_claims.chatgpt_plan_type or claims.chatgpt_plan_type
+        if plan_type:
+            account.plan_type = plan_type
+        chatgpt_account_id = auth_claims.chatgpt_account_id or claims.chatgpt_account_id
+        if chatgpt_account_id:
+            account.chatgpt_account_id = chatgpt_account_id
+        self.save()
+        return account
+
+    def fallback_model_slugs(self, api_key: ApiKeyRecord | None) -> list[str]:
+        allowed_models = self.effective_allowed_models(api_key)
+        if allowed_models:
+            return sorted(allowed_models)
+        return [self.data.settings.default_model]
+
+    def get_account_snapshot(self, account_id: str) -> AccountRecord:
+        return self._get_account(account_id).model_copy(deep=True)
+
     def create_api_key(
         self,
         *,
@@ -413,6 +562,21 @@ class LocalController:
     def _hash_key(self, plain_key: str) -> str:
         return hashlib.sha256(plain_key.encode("utf-8")).hexdigest()
 
+    def _extract_bearer_token(self, authorization: str | None) -> str | None:
+        if not authorization:
+            return None
+        parts = authorization.strip().split(" ", 1)
+        if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
+            raise PermissionError("Authorization header must use Bearer auth.")
+        return parts[1].strip()
+
+    def _find_api_key_by_token(self, plain_key: str) -> ApiKeyRecord | None:
+        key_hash = self._hash_key(plain_key)
+        for api_key in self.data.api_keys:
+            if api_key.key_hash == key_hash:
+                return api_key
+        return None
+
     def _get_account(self, account_id: str) -> AccountRecord:
         for account in self.data.accounts:
             if account.account_id == account_id:
@@ -479,3 +643,9 @@ class LocalController:
         server = self._browser_callback_server
         self._browser_callback_server = None
         await server.stop()
+
+
+def _to_utc_naive(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)

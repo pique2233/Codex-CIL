@@ -15,12 +15,17 @@ services:
       - 0.0.0.0
       - --daemon-port
       - "8099"
+      - --listen-host
+      - 0.0.0.0
+      - --listen-port
+      - "8088"
     environment:
       CODEXTUI_OAUTH_CALLBACK_HOST: 0.0.0.0
       CODEXTUI_OAUTH_CALLBACK_PORT: "1455"
       CODEXTUI_OAUTH_REDIRECT_URI: http://localhost:${CODEXTUI_OAUTH_REDIRECT_PORT:-1455}/auth/callback
     ports:
       - "${CODEXTUI_DAEMON_PORT:-8099}:8099"
+      - "${CODEXTUI_PROXY_PORT:-8088}:8088"
       - "${CODEXTUI_OAUTH_REDIRECT_PORT:-1455}:1455"
     volumes:
       - ./docker-data:/data

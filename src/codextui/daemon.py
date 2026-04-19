@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 from concurrent.futures import Future
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import threading
@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from codextui.controller import LocalController
 from codextui.models import AppSettings
 from codextui.oauth import OAuthError
+from codextui.proxy_server import CodexProxyServer
 
 
 def _json_ready(value: Any) -> Any:
@@ -34,7 +35,13 @@ def _normalize_api_key_payload(payload: dict[str, Any]) -> dict[str, Any]:
     normalized = dict(payload)
     expires_at = normalized.get("expires_at", ...)
     if isinstance(expires_at, str):
-        normalized["expires_at"] = None if expires_at == "" else datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+        if expires_at == "":
+            normalized["expires_at"] = None
+        else:
+            parsed = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            normalized["expires_at"] = parsed if parsed.tzinfo is None else parsed.astimezone(timezone.utc).replace(
+                tzinfo=None
+            )
     return normalized
 
 
@@ -82,9 +89,10 @@ class _CodexDaemonHttpServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, server_address, request_handler_class, runtime: ControllerRuntime) -> None:
+    def __init__(self, server_address, request_handler_class, runtime: ControllerRuntime, settings_update_callback) -> None:
         super().__init__(server_address, request_handler_class)
         self.runtime = runtime
+        self.settings_update_callback = settings_update_callback
 
 
 def _make_handler(runtime: ControllerRuntime):
@@ -165,6 +173,9 @@ def _make_handler(runtime: ControllerRuntime):
             if segments == ["v1", "settings"] and method == "PUT":
                 settings = AppSettings.model_validate(body)
                 runtime.call(runtime.controller.update_settings, settings)
+                callback = getattr(self.server, "settings_update_callback", None)
+                if callable(callback):
+                    callback()
                 return runtime.call(runtime.controller.get_settings)
             if segments == ["v1", "save"] and method == "POST":
                 runtime.call(runtime.controller.save)
@@ -285,7 +296,13 @@ class CodexDaemon:
             self._apply_settings_overrides(settings_overrides)
         self.host = host
         self.port = port
-        self._server = _CodexDaemonHttpServer((host, port), _make_handler(self.runtime), self.runtime)
+        self._proxy_server = CodexProxyServer(self.runtime)
+        self._server = _CodexDaemonHttpServer(
+            (host, port),
+            _make_handler(self.runtime),
+            self.runtime,
+            self._restart_proxy_from_settings,
+        )
 
     def _apply_settings_overrides(self, overrides: dict[str, Any]) -> None:
         settings = self.runtime.call(self.runtime.controller.get_settings)
@@ -294,14 +311,20 @@ class CodexDaemon:
             setattr(updated, field_name, value)
         self.runtime.call(self.runtime.controller.update_settings, updated)
 
+    def _restart_proxy_from_settings(self) -> None:
+        self._proxy_server.restart_from_settings()
+
     def serve_forever(self) -> None:
         try:
+            self._proxy_server.start_from_settings()
             self._server.serve_forever()
         finally:
+            self._proxy_server.shutdown()
             self._server.server_close()
             self.runtime.shutdown()
 
     def shutdown(self) -> None:
         self._server.shutdown()
         self._server.server_close()
+        self._proxy_server.shutdown()
         self.runtime.shutdown()

@@ -47,6 +47,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="override stored OAuth redirect URI when launching daemon",
     )
     parser.add_argument(
+        "--listen-host",
+        default=os.getenv("CODEXTUI_LISTEN_HOST"),
+        help="override stored proxy listen host when launching daemon",
+    )
+    parser.add_argument(
+        "--listen-port",
+        type=int,
+        default=int(os.getenv("CODEXTUI_LISTEN_PORT")) if os.getenv("CODEXTUI_LISTEN_PORT") else None,
+        help="override stored proxy listen port when launching daemon",
+    )
+    parser.add_argument(
         "--oauth-callback-host",
         default=os.getenv("CODEXTUI_OAUTH_CALLBACK_HOST"),
         help="override stored OAuth callback bind host when launching daemon",
@@ -108,6 +119,20 @@ def main() -> None:
             mode = "tui"
 
     if mode == "daemon":
+        settings_overrides = {
+            "listen_host": args.listen_host,
+            "listen_port": args.listen_port,
+            "oauth_redirect_uri": args.oauth_redirect_uri,
+            "oauth_callback_host": args.oauth_callback_host,
+            "oauth_callback_port": args.oauth_callback_port,
+        }
+        daemon = CodexDaemon(
+            data_dir=args.data_dir,
+            host=args.daemon_host,
+            port=args.daemon_port,
+            settings_overrides={key: value for key, value in settings_overrides.items() if value is not None},
+        )
+        settings = daemon.runtime.call(daemon.runtime.controller.get_settings)
         console = Console()
         console.print(
             Panel.fit(
@@ -115,6 +140,7 @@ def main() -> None:
                     [
                         "[bold #7dd3fc]codextui daemon[/]",
                         f"[bold]Bind[/] http://{args.daemon_host}:{args.daemon_port}",
+                        f"[bold]Proxy[/] http://{settings.listen_host}:{settings.listen_port}",
                         f"[bold]Data[/] {args.data_dir}",
                         "[dim]Use --daemon-url from TUI/CLI on this host or another client.[/]",
                     ]
@@ -123,17 +149,7 @@ def main() -> None:
                 border_style="#3b82f6",
             )
         )
-        settings_overrides = {
-            "oauth_redirect_uri": args.oauth_redirect_uri,
-            "oauth_callback_host": args.oauth_callback_host,
-            "oauth_callback_port": args.oauth_callback_port,
-        }
-        CodexDaemon(
-            data_dir=args.data_dir,
-            host=args.daemon_host,
-            port=args.daemon_port,
-            settings_overrides={key: value for key, value in settings_overrides.items() if value is not None},
-        ).serve_forever()
+        daemon.serve_forever()
         return
 
     controller = _build_controller(args)
@@ -148,3 +164,7 @@ def main() -> None:
         CodexTuiApp(controller=controller).run()
     else:
         CodexTuiApp(data_dir=args.data_dir).run()
+
+
+if __name__ == "__main__":
+    main()
